@@ -106,13 +106,40 @@ in the package). Leave it powered while it does.
 
 ### Step 4: Home Assistant
 
-Home Assistant discovers the new ESPHome device. Add it, entering the API key from the device's
-configuration file.
+The goal of this step is that nothing else in Home Assistant notices the swap. Automations, scripts,
+scenes, dashboards and voice commands find a device by its **entity ID** (like `light.hall_bath_light`),
+so if the new ESPHome entities end up with the old IDs, all of them keep working unchanged.
 
-To keep your existing automations and dashboards working, I moved each device's entity IDs, area,
-icon and voice-assistant settings from the old Shelly device to the new ESPHome one: remove the old
-device from the Shelly integration first, then rename the new entities to the old IDs. Finally,
-remove the device from the Shelly app.
+**1. Before removing anything, write down what the old Shelly device has.** For each of its entities
+(the relay or light, the button event, power and so on), open its settings and note:
+
+- The **entity ID**.
+- The **icon**, the **area**, any **aliases**, and which **voice assistants** it's exposed to.
+- Whether the relay shows up as a **light** or a **switch**. A Gen1 Shelly relay is a switch in
+  Home Assistant unless its **Appliance type** is set to light in the Shelly's own settings. Many of
+  mine were, so they were lights in Home Assistant, and my automations and voice commands use
+  `light.` IDs for them.
+
+The device's **Related** tab lists the automations, scripts, scenes and dashboards that use it, so
+you know what to check afterwards.
+
+**2. Remove the old device from the Shelly integration.** This frees its entity IDs for reuse.
+
+**3. Add the new ESPHome device.** Home Assistant discovers it; enter the API key from the device's
+configuration file, and give it the same area.
+
+**4. Rename the new entities to the old entity IDs, and restore their icons, aliases and voice
+settings.** The Shelly 1 package always makes the relay a **switch**. If yours was a light:
+
+1. Open the new switch's settings and set **Show as** to **Light**. Home Assistant makes a light
+   entity on the same device and hides the switch.
+2. Rename that light to the old `light.` ID.
+3. Put the icon, aliases and voice settings on the light, not the hidden switch.
+
+(The Dimmer is already a light.)
+
+**5. Check.** Go back through the automations, scripts and dashboards from the **Related** tab and
+try your voice commands. Finally, remove the device from the Shelly app.
 
 If your browser shows the old Shelly page at the device's address afterwards, it's a cached copy:
 reload the page.
