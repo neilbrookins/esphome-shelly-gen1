@@ -1,0 +1,5 @@
+# Toggle (rocker) wall switch: any flip toggles the relay (Shelly "edge" mode)
+binary_sensor:
+  - id: !extend wall_switch
+    on_state:
+      - switch.toggle: relay

@@ -1,0 +1,15 @@
+# Garage door opener: the relay only pulses the opener's push-button terminals,
+# and the SW terminal reads the door's reed switch (on = closed). The input is
+# detached: it never drives the relay. In Home Assistant, a template cover can
+# combine the two into one garage door entity.
+switch:
+  - id: !extend relay
+    icon: mdi:button-pointer
+    on_turn_on:
+      - delay: 500ms  # same 0.5 s pulse as the Shelly's auto-off
+      - switch.turn_off: relay
+
+binary_sensor:
+  - id: !extend wall_switch
+    name: Reed switch
+    disabled_by_default: false

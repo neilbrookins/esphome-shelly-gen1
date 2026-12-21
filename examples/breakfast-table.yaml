@@ -1,0 +1,23 @@
+# Shelly Dimmer (SHDM-1); wall input: one button (SW1). Three 10 W LED bulbs, trailing edge.
+substitutions:
+  name: breakfast-table
+  friendly_name: Breakfast table
+  api_key: "REPLACE_WITH_YOUR_API_KEY"  # 32-byte base64 key; the Device Builder generates one for a new device
+  ap_password: "XXXXXXXXXXXX"  # fallback hotspot password, at least 8 characters, unique to this device
+  wifi_ssid: !secret wifi_ssid
+  wifi_password: !secret wifi_password
+  restore_mode: RESTORE_DEFAULT_OFF  # Shelly power-on default was "last"
+  leading_edge: "false"  # Shelly dimming type was trailing edge (pulse_mode 2)
+  min_brightness: "50"  # Shelly minimum brightness was 5%
+  # These bulbs flicker near the top (output is linear: min + (1000 - min) x slider): ~800 blinked
+  # at once, 780 began flickering after ~25 s at full, and 700 flickered intermittently after
+  # ~45 min at full, so the limit drops further as they warm up
+  max_brightness: "600"
+  transition: 5s  # Shelly on/off transition time was 5000 ms
+  max_power: "60"  # W; turns off above this (Overpowering); load is 3 x 10 W LED bulbs = 30 W
+  max_temp: "80"  # °C; turns off above this (Overheating)
+  temp_resume: "70"  # °C; may turn on again below this
+
+packages:
+  base: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-base.yaml@v1.0.0
+  input: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-input-one-button.yaml@v1.0.0

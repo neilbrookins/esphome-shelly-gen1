@@ -1,0 +1,41 @@
+# Push-button wall switch, matching Shelly "momentary" mode (longpush_time 800 ms):
+# the relay toggles as soon as the button goes down; released before 800 ms sends
+# event "single"; still held at 800 ms sends event "long" right away (for Home Assistant
+# automations, e.g. a long press that also switches other lights)
+event:
+  - platform: template
+    id: input_event
+    name: Input
+    device_class: button
+    event_types:
+      - single
+      - long
+
+script:
+  # Running = button down for less than 800 ms so far
+  - id: long_press_timer
+    mode: restart
+    then:
+      - delay: 800ms
+      - if:
+          condition:
+            binary_sensor.is_on: wall_switch
+          then:
+            - event.trigger:
+                id: input_event
+                event_type: long
+
+binary_sensor:
+  - id: !extend wall_switch
+    on_press:
+      - switch.toggle: relay
+      - script.execute: long_press_timer
+    on_release:
+      - if:
+          condition:
+            script.is_running: long_press_timer
+          then:
+            - script.stop: long_press_timer
+            - event.trigger:
+                id: input_event
+                event_type: single

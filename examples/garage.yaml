@@ -1,0 +1,27 @@
+# Shelly 1 (SHSW-1), powered by 12 V; garage door opener + reed switch
+substitutions:
+  name: garage
+  friendly_name: Garage door
+  api_key: "REPLACE_WITH_YOUR_API_KEY"  # 32-byte base64 key; the Device Builder generates one for a new device
+  ap_password: "XXXXXXXXXXXX"  # fallback hotspot password, at least 8 characters, unique to this device
+  wifi_ssid: !secret wifi_ssid
+  wifi_password: !secret wifi_password
+  restore_mode: ALWAYS_OFF  # never pulse the opener on boot or after a power cut
+
+packages:
+  base: github://neilbrookins/esphome-shelly-gen1/packages/shelly1-base.yaml@v1.0.0
+  input: github://neilbrookins/esphome-shelly-gen1/packages/shelly1-input-garage.yaml@v1.0.0
+
+# No setup page (captive portal) on the fallback hotspot: the hotspot (password-protected) then
+# serves the login-protected garage page instead, for opening the door when the router is down
+# (browse to http://192.168.4.1), and no firmware can be uploaded over the hotspot. Replacing the
+# router: give the new one the same Wi-Fi name and password.
+captive_portal: !remove
+
+# The garage door opener: its web page asks for a login (lights can stay open on a trusted home
+# Wi-Fi). Kept so the door can still be opened from a browser when Home Assistant is down.
+web_server:
+  auth:
+    type: digest  # the password never crosses the network (basic sends it in an easily decoded form)
+    username: admin
+    password: "XXXXXXXXXXXX"  # unique to this device

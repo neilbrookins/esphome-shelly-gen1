@@ -1,0 +1,26 @@
+# Shelly Dimmer (SHDM-1); wall input: one button (SW1). Eight LED bulbs of two brands, leading edge,
+# night mode at the lowest level.
+substitutions:
+  name: master-bathroom
+  friendly_name: Master bathroom
+  api_key: "REPLACE_WITH_YOUR_API_KEY"  # 32-byte base64 key; the Device Builder generates one for a new device
+  ap_password: "XXXXXXXXXXXX"  # fallback hotspot password, at least 8 characters, unique to this device
+  wifi_ssid: !secret wifi_ssid
+  wifi_password: !secret wifi_password
+  restore_mode: RESTORE_DEFAULT_OFF  # Shelly power-on default was "last"
+  leading_edge: "true"  # these bulbs flicker through most of the range on trailing edge (the Shelly setting); leading edge is steady
+  min_brightness: "150"  # leading edge: all 8 bulbs lit and steady at ~155, the odd one out alone at ~97
+  max_brightness: "1000"  # steady at full on leading edge
+  transition: 5s  # the Shelly had 2000 ms
+  max_power: "120"  # W; turns off above this (Overpowering); load is 7 x ~8 W + 1 x 10 W LED bulbs ~ 66 W
+  max_temp: "80"  # °C; turns off above this (Overheating)
+  temp_resume: "70"  # °C; may turn on again below this
+  # Night mode: hours as on the Shelly; brightness at the minimum (adjustable from Home Assistant afterwards)
+  night_mode: RESTORE_DEFAULT_ON
+  night_start: "01:00:00"
+  night_end: "07:00:00"
+  night_brightness: "1"  # %; the lowest level (the Shelly's 10% is too bright on this scale)
+
+packages:
+  base: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-base.yaml@v1.0.0
+  input: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-input-one-button.yaml@v1.0.0

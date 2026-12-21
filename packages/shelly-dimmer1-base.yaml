@@ -1,0 +1,325 @@
+# Shared base for the Gen1 Shelly Dimmer (SHDM-1, ESP8266 + STM32), converted over the air from
+# stock firmware.
+# The device file sets substitutions name, friendly_name, api_key, ap_password, wifi_ssid,
+# wifi_password, restore_mode, leading_edge, min_brightness, transition, max_power, max_temp and
+# temp_resume, and includes one input package (shelly-dimmer1-input-one-button.yaml or
+# shelly-dimmer1-input-two-button.yaml).
+# Overload trip has two tiers, like a circuit breaker: instant on one reading above hard_max_power
+# (the dimmer's rating), or after two readings in a row above max_power (this light's limit), so a
+# one-off switch-on surge or bad reading doesn't trip it. Readings in the first 10 s after a restart are
+# ignored: the first one can be garbage (959 W from a 21 W light seen 2026-12-14, after a Wi-Fi outage
+# restart). The Overpowering trip sensor records which tier fired and the reading(s).
+# Night mode (switch, start/end times, brightness) is on every dimmer and adjustable from Home
+# Assistant; the device file may override its defaults below.
+#
+# WARNING: on first boot ESPHome replaces the STM32 co-processor's Shelly firmware with the
+# open-source shelly-dimmer-stm32 firmware. There is no known way back to stock Shelly firmware.
+substitutions:  # defaults; a device file can override them
+  dim_speed: "1.0"  # wall-button hold dimming speed; lower is slower
+  max_brightness: "1000"
+  night_mode: RESTORE_DEFAULT_OFF  # switch state on first boot, then remembered
+  night_start: "22:00:00"
+  night_end: "06:00:00"
+  night_brightness: "10"  # %
+  hard_max_power: "200"  # W; Shelly's rated maximum load for the Gen1 Dimmer
+
+esphome:
+  name: ${name}
+  name_add_mac_suffix: false
+  friendly_name: ${friendly_name}
+  comment: Shelly Dimmer Gen1 (SHDM-1), converted from stock Shelly firmware
+  project:  # shown as manufacturer/model on the Home Assistant device page
+    name: Shelly.Shelly Dimmer Gen1 (SHDM-1)
+    version: "1.0"
+  on_boot:
+    - binary_sensor.template.publish:
+        id: overheating
+        state: false
+    - binary_sensor.template.publish:
+        id: overpowering
+        state: false
+
+esp8266:
+  board: esp01_1m
+  restore_from_flash: true  # so the light can restore its state after a power cut
+
+logger:
+  baud_rate: 0  # the hardware UART is used to talk to the STM32
+
+api:
+  encryption:
+    key: ${api_key}
+
+ota:
+  - platform: esphome
+    encryption:  # uses the api encryption key
+
+wifi:
+  ssid: ${wifi_ssid}  # remote packages can't use !secret: the device file passes these in
+  password: ${wifi_password}
+  min_auth_mode: WPA2
+  post_connect_roaming: false
+  # Limit to 802.11g: on an ASUS RT-AX86U Pro, ESP8266 devices intermittently missed DHCP replies
+  # and dropped off the network; 11G fixed it. Remove if your router doesn't need it.
+  phy_mode: 11G
+  ap:
+    ssid: "${name}-ap"
+    password: ${ap_password}  # so a forced fallback isn't an open network; unique per device
+captive_portal:
+
+web_server:
+  ota: false  # no plaintext firmware upload from the web page; captive portal keeps it
+  local: true  # serve the page's scripts from the device, so it works with no internet (adds ~13 KB)
+
+time:
+  - platform: homeassistant
+    id: ha_time
+
+globals:
+  - id: skip_night_mode  # set by an action that asks for a specific brightness (double click)
+    type: bool
+    initial_value: "false"
+  - id: over_power_count  # power readings in a row above max_power
+    type: int
+    initial_value: "0"
+  - id: over_power_prev  # the previous reading above max_power, for the trip report
+    type: float
+    initial_value: "0"
+
+uart:
+  tx_pin: GPIO1
+  rx_pin: GPIO3
+  baud_rate: 115200
+
+light:
+  - platform: shelly_dimmer
+    id: dimmer
+    name: None  # takes the device name
+    restore_mode: ${restore_mode}
+    leading_edge: ${leading_edge}
+    min_brightness: ${min_brightness}  # 0-1000 scale
+    max_brightness: ${max_brightness}  # 0-1000 scale; set below where the bulbs flicker
+    default_transition_length: ${transition}
+    on_turn_on:
+      # Overheated: refuse to turn on until it has cooled down
+      - if:
+          condition:
+            binary_sensor.is_on: overheating
+          then:
+            - logger.log:
+                level: WARN
+                format: "Still overheated: staying off"
+            - light.turn_off: dimmer
+      - if:  # night mode, when its switch is on
+          condition:
+            binary_sensor.is_off: overheating
+          then:
+            - script.execute: night_mode_on_turn_on
+      - globals.set:
+          id: skip_night_mode
+          value: "false"
+      - binary_sensor.template.publish:  # a new turn-on clears an earlier overload trip
+          id: overpowering
+          state: false
+    power:
+      id: power
+      name: Power
+      on_value:  # two-tier overload trip (see the top of this file)
+        - lambda: |-
+            if (millis() < 10000) return;  // startup grace period (see the top of this file)
+            std::string report;
+            if (x > ${hard_max_power}) {
+              report = str_sprintf("Instant: %.1f W, over the %d W limit", x, ${hard_max_power});
+            } else if (x > ${max_power}) {
+              if (++id(over_power_count) >= 2)
+                report = str_sprintf("Sustained: %.1f W then %.1f W, over the %d W limit",
+                                     id(over_power_prev), x, ${max_power});
+              id(over_power_prev) = x;
+            } else {
+              id(over_power_count) = 0;
+            }
+            if (report.empty()) return;
+            id(over_power_count) = 0;
+            ESP_LOGW("overpowering", "%s: turning the light off", report.c_str());
+            id(overpowering_trip).publish_state(report);  // before the alert's binary sensor
+            id(overpowering).publish_state(true);
+            id(dimmer).turn_off().perform();
+    voltage:
+      name: Voltage
+      disabled_by_default: true
+    current:
+      name: Current
+      disabled_by_default: true
+    firmware:
+      version: "51.6"
+      update: true  # flash the open-source STM32 firmware if it isn't already there
+
+binary_sensor:
+  # SW1 and SW2 terminals (not inverted: the pins read low at rest; Tasmota's template names
+  # them Switch_n = no pullup); what SW1 does is set by the input package
+  - platform: gpio
+    id: sw1
+    name: Input 1
+    pin:
+      number: GPIO12
+    disabled_by_default: true
+    filters:
+      # the SW inputs see raw mains half-waves (a 60 Hz pulse train while pressed), so bridge the
+      # gaps between pulses (16.7 ms apart) instead of waiting for a steady level. Kept short so the
+      # quick release between the two taps of a double click isn't bridged into one long press
+      - delayed_off: 25ms
+  - platform: gpio
+    id: sw2
+    name: Input 2
+    pin:
+      number: GPIO14
+    disabled_by_default: true
+    filters:
+      - delayed_off: 25ms  # see Input 1
+  # Safety trips (same names as the Shelly integration's entities)
+  - platform: template
+    id: overheating
+    name: Overheating
+    device_class: problem
+    entity_category: diagnostic
+  - platform: template
+    id: overpowering
+    name: Overpowering
+    device_class: problem
+    entity_category: diagnostic
+  # Night mode is on and the time is inside its window (used by the night mode script and the
+  # wall button)
+  - platform: template
+    id: night_active
+    internal: true
+    lambda: |-
+      if (!id(night_mode).state) return false;
+      auto now = id(ha_time).now();
+      if (!now.is_valid()) return false;
+      int n = now.hour * 60 + now.minute;
+      int s = id(night_start).hour * 60 + id(night_start).minute;
+      int e = id(night_end).hour * 60 + id(night_end).minute;
+      if (s == e) return false;
+      return s < e ? (n >= s && n < e) : (n >= s || n < e);
+
+# Shelly-style night mode: turning the light on (from any source except a double click) during
+# the night window goes to the night brightness instead of the remembered one. The wall button asks
+# for the night brightness directly (see the input package); a turn-on from Home Assistant or voice
+# is corrected here, jumping straight to it so it doesn't flash bright first.
+script:
+  - id: night_mode_on_turn_on
+    then:
+      - if:
+          condition:
+            lambda: "return !id(skip_night_mode) && id(night_active).state;"
+          then:
+            - light.turn_on:
+                id: dimmer
+                brightness: !lambda "return id(night_brightness).state / 100.0f;"
+                transition_length: 0s  # no fade down from wherever the turn-on was heading
+
+switch:
+  - platform: template
+    id: night_mode
+    name: Night mode
+    icon: mdi:weather-night
+    entity_category: config
+    optimistic: true
+    restore_mode: ${night_mode}
+
+datetime:
+  - platform: template
+    id: night_start
+    type: time
+    name: Night mode start
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${night_start}
+  - platform: template
+    id: night_end
+    type: time
+    name: Night mode end
+    entity_category: config
+    optimistic: true
+    restore_value: true
+    initial_value: ${night_end}
+
+number:
+  - platform: template
+    id: night_brightness
+    name: Night mode brightness
+    icon: mdi:brightness-4
+    entity_category: config
+    unit_of_measurement: "%"
+    min_value: 1
+    max_value: 100
+    step: 1
+    mode: box
+    optimistic: true
+    restore_value: true
+    initial_value: ${night_brightness}
+
+sensor:
+  - platform: integration
+    name: Energy
+    sensor: power
+    time_unit: h
+    unit_of_measurement: kWh
+    device_class: energy
+    state_class: total_increasing
+    accuracy_decimals: 3
+    restore: true
+    filters:
+      - multiply: 0.001  # Wh to kWh
+  # Internal NTC temperature; the light turns off above max_temp and may turn on again below temp_resume
+  - platform: adc
+    id: temp_adc
+    pin: A0
+    update_interval: 30s
+  - platform: resistance
+    id: temp_resistance
+    sensor: temp_adc
+    configuration: DOWNSTREAM
+    resistor: 32kOhm
+  - platform: ntc
+    name: Device temperature
+    sensor: temp_resistance
+    entity_category: diagnostic
+    calibration:
+      b_constant: 3350
+      reference_resistance: 10kOhm
+      reference_temperature: 298.15K
+    on_value_range:
+      - above: ${max_temp}
+        then:
+          - logger.log:
+              level: WARN
+              format: "Overheating: turning the light off"
+          - binary_sensor.template.publish:
+              id: overheating
+              state: true
+          - light.turn_off: dimmer
+      - below: ${temp_resume}
+        then:
+          - binary_sensor.template.publish:
+              id: overheating
+              state: false
+  - platform: wifi_signal
+    name: Signal strength
+    update_interval: 15min
+  - platform: uptime
+    name: Uptime
+    update_interval: 15min  # reduce log/database noise
+
+text_sensor:
+  - platform: template
+    id: overpowering_trip
+    name: Overpowering trip  # which tier fired and the reading(s), for the alert
+    icon: mdi:flash-alert
+    entity_category: diagnostic
+    update_interval: never
+
+button:
+  - platform: restart
+    name: Restart

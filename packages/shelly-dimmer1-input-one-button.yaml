@@ -1,0 +1,177 @@
+# Shelly "One button mode" on SW1: a short press toggles the light, a double click sets full
+# brightness, and holding the button dims, changing direction on each hold (holding while off
+# turns on at minimum and dims up). Like the Shelly, the light blinks once when a hold reaches
+# full or minimum brightness, to show it can't go any further.
+# Each press also sends an Input event (single, double or long) for Home Assistant automations.
+event:
+  - platform: template
+    id: input_event
+    name: Input  # for automations, like the Shelly 1's Input event
+    device_class: button
+    event_types:
+      - single  # sent once the double-click window has passed
+      - double
+      - long  # sent when a hold starts dimming
+
+globals:
+  - id: dim_up
+    type: bool
+    initial_value: "true"
+  - id: holding
+    type: bool
+    initial_value: "false"
+  - id: end_flashed  # the end-of-travel blink has been shown for this hold
+    type: bool
+    initial_value: "false"
+  - id: double_click  # the current press is the second click of a double click
+    type: bool
+    initial_value: "false"
+
+script:
+  - id: click_wait  # a single click waits briefly in case it becomes a double click
+    mode: single
+    then:
+      - delay: 400ms  # time allowed for the second tap of a double click
+      - event.trigger:
+          id: input_event
+          event_type: single
+      # Toggle with a fade proportional to the brightness, so it starts changing visibly at once
+      # (a full-length fade from minimum looks like nothing happens until the very end)
+      - if:
+          condition:
+            light.is_on: dimmer
+          then:
+            - light.turn_off:
+                id: dimmer
+                transition_length: !lambda |-
+                  float b = id(dimmer).remote_values.get_brightness();
+                  return std::max<uint32_t>(300, id(dimmer).get_default_transition_length() * b);
+          else:
+            - light.turn_on:
+                id: dimmer
+                # night mode: go straight to the night brightness, so the light doesn't head for the
+                # remembered brightness first and flash bright
+                brightness: !lambda |-
+                  return id(night_active).state ? id(night_brightness).state / 100.0f
+                                                : id(dimmer).remote_values.get_brightness();
+                transition_length: !lambda |-
+                  float b = id(night_active).state ? id(night_brightness).state / 100.0f
+                                                   : id(dimmer).remote_values.get_brightness();
+                  return std::max<uint32_t>(300, id(dimmer).get_default_transition_length() * b);
+  - id: hold_dim
+    mode: restart
+    then:
+      - delay: 500ms  # press longer than this is a hold
+      - event.trigger:
+          id: input_event
+          event_type: long
+      - globals.set:
+          id: holding
+          value: "true"
+      - if:
+          condition:
+            light.is_off: dimmer
+          then:
+            - globals.set:
+                id: dim_up
+                value: "true"
+            - light.turn_on:
+                id: dimmer
+                brightness: 1%
+                transition_length: 0s
+      - while:  # stops at the end of travel, so no more commands are sent while still held
+          condition:
+            and:
+              - binary_sensor.is_on: sw1
+              - lambda: "return !id(end_flashed);"
+          then:
+            - light.dim_relative:
+                id: dimmer
+                # smaller steps near the bottom, where a little change looks like a lot
+                relative_brightness: !lambda |-
+                  float b = id(dimmer).remote_values.get_brightness();
+                  float s = (0.001f + 0.019f * b) * ${dim_speed};
+                  return id(dim_up) ? s : -s;
+                transition_length: 50ms
+                brightness_limits:
+                  min_brightness: 1%
+            - delay: 50ms
+            - if:  # reached the end of travel: blink once
+                condition:
+                  lambda: |-
+                    if (id(end_flashed)) return false;
+                    float b = id(dimmer).remote_values.get_brightness();
+                    return id(dim_up) ? b >= 0.999f : b <= 0.011f;
+                then:
+                  - globals.set:
+                      id: end_flashed
+                      value: "true"
+                  - light.turn_on:
+                      id: dimmer
+                      # brightness looks logarithmic to the eye: a deep dip at the top,
+                      # only a small bump at the bottom
+                      brightness: !lambda "return id(dim_up) ? 0.25f : 0.08f;"
+                      transition_length: 0s
+                  - delay: 200ms
+                  - light.turn_on:
+                      id: dimmer
+                      brightness: !lambda "return id(dim_up) ? 1.0f : 0.01f;"
+                      transition_length: 0s
+
+binary_sensor:
+  - id: !extend sw1
+    on_press:
+      - globals.set:
+          id: holding
+          value: "false"
+      - globals.set:
+          id: end_flashed
+          value: "false"
+      # A double click counts as soon as the second press comes within the click_wait window,
+      # rather than waiting for its release, so it doesn't need a very quick double tap
+      - if:
+          condition:
+            script.is_running: click_wait
+          then:  # double click: full brightness, ignoring night mode
+            - globals.set:
+                id: double_click
+                value: "true"
+            - script.stop: click_wait
+            - event.trigger:
+                id: input_event
+                event_type: double
+            - if:  # only a turn-on from off clears this flag again
+                condition:
+                  light.is_off: dimmer
+                then:
+                  - globals.set:
+                      id: skip_night_mode
+                      value: "true"
+            - light.turn_on:
+                id: dimmer
+                brightness: 100%
+          else:
+            - globals.set:
+                id: double_click
+                value: "false"
+            - script.execute: hold_dim
+    on_release:
+      - if:
+          condition:
+            lambda: "return id(double_click);"
+          then:  # release of a double click's second press: already handled on the press
+            - globals.set:
+                id: double_click
+                value: "false"
+          else:
+            - if:
+                condition:
+                  lambda: "return id(holding);"
+                then:
+                  - lambda: "id(dim_up) = !id(dim_up);"  # next hold goes the other way
+                else:
+                  - script.stop: hold_dim
+                  - script.execute: click_wait
+      - globals.set:
+          id: holding
+          value: "false"

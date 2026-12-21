@@ -1,0 +1,72 @@
+# Shared base for the Gen1 Shelly 1 (SHSW-1, ESP8266), converted over the air from stock firmware.
+# The device file sets substitutions name, friendly_name, api_key, ap_password, wifi_ssid,
+# wifi_password and restore_mode, and includes one input package (shelly1-input-edge.yaml,
+# shelly1-input-momentary.yaml or shelly1-input-garage.yaml).
+esphome:
+  name: ${name}
+  name_add_mac_suffix: false
+  friendly_name: ${friendly_name}
+  comment: Shelly 1 Gen1 (SHSW-1) relay, converted from stock Shelly firmware
+  project:  # shown as manufacturer/model on the Home Assistant device page
+    name: Shelly.Shelly 1 Gen1 (SHSW-1)
+    version: "1.0"
+
+esp8266:
+  board: esp01_1m
+  restore_from_flash: true  # so the relay can restore its state after a power cut
+
+logger:
+
+api:
+  encryption:
+    key: ${api_key}
+
+ota:
+  - platform: esphome
+    encryption:  # uses the api encryption key
+
+wifi:
+  ssid: ${wifi_ssid}  # remote packages can't use !secret: the device file passes these in
+  password: ${wifi_password}
+  min_auth_mode: WPA2
+  post_connect_roaming: false
+  # Limit to 802.11g: on an ASUS RT-AX86U Pro, ESP8266 devices intermittently missed DHCP replies
+  # and dropped off the network; 11G fixed it. Remove if your router doesn't need it.
+  phy_mode: 11G
+  ap:
+    ssid: "${name}-ap"
+    password: ${ap_password}  # so a forced fallback isn't an open network; unique per device
+captive_portal:
+
+web_server:
+  ota: false  # no plaintext firmware upload from the web page; captive portal keeps it
+  local: true  # serve the page's scripts from the device, so it works with no internet (adds ~13 KB)
+
+switch:
+  - platform: gpio
+    id: relay
+    name: None  # takes the device name
+    pin: GPIO4
+    restore_mode: ${restore_mode}
+
+binary_sensor:
+  # SW terminal; what it does is set by the input package
+  - platform: gpio
+    id: wall_switch
+    name: Input
+    pin: GPIO5
+    disabled_by_default: true
+    filters:
+      - delayed_on_off: 50ms
+
+button:
+  - platform: restart
+    name: Restart
+
+sensor:
+  - platform: wifi_signal
+    name: Signal strength
+    update_interval: 15min
+  - platform: uptime
+    name: Uptime
+    update_interval: 15min  # reduce log/database noise
