@@ -94,7 +94,9 @@ from minimal to minimal; go straight to step 3.
 2. Download the firmware: on the device, **⋮ → Install → Advanced options → Download firmware
    binary → Firmware image → Download**. For an ESP8266, ESPHome's own
    [Tasmota migration guide](https://esphome.io/guides/migrate_sonoff_tasmota/) also says to use the
-   "Firmware image" download.
+   "Firmware image" download. **In Chrome, check the download:** Chrome may flag the file as possibly
+   unsafe (it's an unfamiliar binary) and won't save it until you choose **Keep** in its download
+   notice at the top right.
 3. In Tasmota-minimal's **Firmware Upgrade** page: **Choose File**, pick the file you downloaded,
    and choose **Start upgrade**.
 
@@ -174,7 +176,7 @@ details with `!secret` and passes them in. Put them in your ESPHome folder's `se
 | `api_key` | ✓ | ✓ | API encryption key; also encrypts firmware updates. Unique per device |
 | `ap_password` | ✓ | ✓ | Password for the fallback hotspot, at least 8 characters. Unique per device |
 | `wifi_ssid`, `wifi_password` | ✓ | ✓ | Your Wi-Fi, from `secrets.yaml` |
-| `restore_mode` | ✓ | ✓ | What happens after a power cut, e.g. `RESTORE_DEFAULT_OFF` or `ALWAYS_OFF` |
+| `restore_mode` | ✓ | ✓ | What happens after a power cut: `RESTORE_DEFAULT_OFF` (back to its last state; off if unknown), `RESTORE_DEFAULT_ON` (last state; on if unknown), `ALWAYS_ON` or `ALWAYS_OFF` |
 | `leading_edge` | | ✓ | `"true"` for leading edge, `"false"` for trailing edge |
 | `min_brightness` | | ✓ | Output at 1 %, on a 0–1000 scale |
 | `max_brightness` | | ✓ | Output at 100 %, 0–1000 (default 1000) |
