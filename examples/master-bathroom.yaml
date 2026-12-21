@@ -22,5 +22,5 @@ substitutions:
   night_brightness: "1"  # %; the lowest level (the Shelly's 10% is too bright on this scale)
 
 packages:
-  base: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-base.yaml@v1.0.0
-  input: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-input-one-button.yaml@v1.0.0
+  base: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-base.yaml
+  input: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-input-one-button.yaml

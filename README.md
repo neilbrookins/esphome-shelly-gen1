@@ -154,14 +154,33 @@ substitutions:
   temp_resume: "70"
 
 packages:
+  base: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-base.yaml
+  input: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-input-one-button.yaml
+```
+
+ESPHome fetches the packages from GitHub when it compiles; the devices themselves never need the
+internet. If you'd rather not depend on GitHub at all, copy the packages into your ESPHome folder and
+use `!include` instead.
+
+### Staying up to date, or pinning a version
+
+As written above, with no version on the end, your devices get the latest packages from this
+repository whenever ESPHome rebuilds them. That's how I run my own devices: fixes and improvements
+arrive with the next rebuild. The trade-off is that a change arrives without you choosing it. If a
+change ever breaks your build, the build stops and the device keeps its current firmware until you
+fix it; but a change that builds fine and behaves differently installs like any other.
+
+If you'd rather decide when to take changes, pin a release by adding its version to the end:
+
+```yaml
+packages:
   base: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-base.yaml@v1.0.0
   input: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-input-one-button.yaml@v1.0.0
 ```
 
-ESPHome fetches the packages from GitHub when it compiles. The `@v1.0.0` at the end pins a release,
-so a later change to this repository never reaches your devices until you change the version
-yourself. The devices themselves never need the internet. If you'd rather not depend on GitHub at
-all, copy the packages into your ESPHome folder and use `!include` instead.
+Nothing then changes until you edit the version number. ESPHome won't tell you about a new release,
+so to hear about them, use **Watch → Custom → Releases** on this repository's GitHub page, and read
+what changed before moving to the new version.
 
 Remote packages can't read `secrets.yaml` (an ESPHome rule), so the device file reads your Wi-Fi
 details with `!secret` and passes them in. Put them in your ESPHome folder's `secrets.yaml`, as in

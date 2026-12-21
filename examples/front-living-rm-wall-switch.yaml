@@ -9,5 +9,5 @@ substitutions:
   restore_mode: RESTORE_DEFAULT_OFF  # back to its last state after a power cut (Shelly default was last)
 
 packages:
-  base: github://neilbrookins/esphome-shelly-gen1/packages/shelly1-base.yaml@v1.0.0
-  input: github://neilbrookins/esphome-shelly-gen1/packages/shelly1-input-edge.yaml@v1.0.0
+  base: github://neilbrookins/esphome-shelly-gen1/packages/shelly1-base.yaml
+  input: github://neilbrookins/esphome-shelly-gen1/packages/shelly1-input-edge.yaml

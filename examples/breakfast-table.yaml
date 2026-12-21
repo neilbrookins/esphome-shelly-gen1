@@ -19,5 +19,5 @@ substitutions:
   temp_resume: "70"  # °C; may turn on again below this
 
 packages:
-  base: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-base.yaml@v1.0.0
-  input: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-input-one-button.yaml@v1.0.0
+  base: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-base.yaml
+  input: github://neilbrookins/esphome-shelly-gen1/packages/shelly-dimmer1-input-one-button.yaml

@@ -9,8 +9,8 @@ substitutions:
   restore_mode: ALWAYS_OFF  # never pulse the opener on boot or after a power cut
 
 packages:
-  base: github://neilbrookins/esphome-shelly-gen1/packages/shelly1-base.yaml@v1.0.0
-  input: github://neilbrookins/esphome-shelly-gen1/packages/shelly1-input-garage.yaml@v1.0.0
+  base: github://neilbrookins/esphome-shelly-gen1/packages/shelly1-base.yaml
+  input: github://neilbrookins/esphome-shelly-gen1/packages/shelly1-input-garage.yaml
 
 # No setup page (captive portal) on the fallback hotspot: the hotspot (password-protected) then
 # serves the login-protected garage page instead, for opening the door when the router is down
