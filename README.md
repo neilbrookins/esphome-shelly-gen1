@@ -36,13 +36,13 @@ needed one workaround, below).
 - **Over-the-air flashing can brick a device.** If a step fails badly, the only recovery is a wired
   (serial) connection, which means taking the device out of the wall. All 20 of mine went through
   without one, but plan for the possibility.
-- **Step 1's original download server is gone: don't use it.** The converter in Step 1,
-  [yaourdt/mgos-to-tasmota](https://github.com/yaourdt/mgos-to-tasmota), was downloaded from its own
-  server, dl.dasker.eu. That worked for my first 18 devices in early December 2026, but by December 25
-  the address redirected to an unrelated website and my next Shelly failed to download it. A Shelly
-  installs whatever firmware that address hands it, so don't point one there even if it seems to work
-  again. Step 1 below uses the files from the project's GitHub release instead, served from your own
-  network. The maintainer has said he can no longer maintain the project, so keep a copy of the files.
+- **Step 1's original download server is gone: don't use it.** The converter in Step 1 started as
+  [yaourdt/mgos-to-tasmota](https://github.com/yaourdt/mgos-to-tasmota), downloaded from its own server,
+  dl.dasker.eu. That worked for my first 18 devices in early December 2026, but by December 25 the address
+  redirected to an unrelated website. A Shelly installs whatever firmware that address hands it, so don't
+  point one there even if it seems to work again. Step 1 below uses Tasmota's own copy instead, from
+  [arendst/mgos-to-tasmota](https://github.com/arendst/mgos-to-tasmota) (a fork by Tasmota's author),
+  served from ota.tasmota.com.
 - **Write down your Shelly settings first.** Before converting each device, note its settings in the
   Shelly web page: input/button mode, power-on default, and for a dimmer the dimming type
   (leading/trailing edge), minimum brightness, transition time and night mode. You'll carry them into
@@ -59,28 +59,16 @@ You'll need the device's IP address throughout (from the Shelly app or your rout
 
 ### Step 1: Stock Shelly firmware → Tasmota
 
-The converter's own download server no longer works (see above), so you serve its file yourself, from
-a computer on your network that the Shelly can reach with an `http://` address. I used Home Assistant,
-which serves the files in its `www` folder at `http://HA_IP:8123/local/`.
+Make sure the Shelly is connected to a Wi-Fi network with internet access, then open this address in a
+browser, replacing `SHELLY_IP` with its IP address:
 
-1. Download the converter for your device from the project's GitHub release
-   ([release-v0.4.6](https://github.com/yaourdt/mgos-to-tasmota/releases/tag/release-v0.4.6)), and
-   check its SHA-256 matches:
+- Shelly 1: `http://SHELLY_IP/ota?url=http://ota.tasmota.com/tasmota/shelly/mg2tasmota-Shelly1.zip`
+- Shelly Dimmer (Dimmer 1): `http://SHELLY_IP/ota?url=http://ota.tasmota.com/tasmota/shelly/mg2tasmota-ShellyDimmer1.zip`
 
-   | Device | File | SHA-256 |
-   |---|---|---|
-   | Shelly 1 | [mg2tasmota-Shelly1.zip](https://github.com/yaourdt/mgos-to-tasmota/releases/download/release-v0.4.6/mg2tasmota-Shelly1.zip) | `8bead8a34b5b1adcb20372122f3fb159344e1575f0a85fdfddb1024f0a0973da` |
-   | Shelly Dimmer (Dimmer 1) | [mg2tasmota-ShellyDimmer1.zip](https://github.com/yaourdt/mgos-to-tasmota/releases/download/release-v0.4.6/mg2tasmota-ShellyDimmer1.zip) | `3cf9b5c26ce8f0c52d4f4084f64c6e02fad754a6dcf7853b44a7998f69c64ebe` |
-
-2. Put the file, still zipped, in Home Assistant's `www` folder, for example in `www/shelly-ota/`
-   (the File editor app can upload it). It's then at
-   `http://HA_IP:8123/local/shelly-ota/mg2tasmota-Shelly1.zip`.
-3. Make sure the Shelly is connected to a Wi-Fi network with internet access, then open this address
-   in a browser, replacing `SHELLY_IP` and `HA_IP`:
-
-   `http://SHELLY_IP/ota?url=http://HA_IP:8123/local/shelly-ota/mg2tasmota-Shelly1.zip`
-
-   For a Dimmer, use `mg2tasmota-ShellyDimmer1.zip` instead.
+These are the addresses in [arendst/mgos-to-tasmota](https://github.com/arendst/mgos-to-tasmota). My own
+devices used the original project's build instead (release-v0.4.6 of yaourdt/mgos-to-tasmota, the last two
+served from my own Home Assistant after dl.dasker.eu went), so if the address above ever fails, that release
+is a fallback: put its `.zip` on a web server on your network and use that address instead.
 
 The device downloads an intermediate firmware, restarts once or twice, then installs Tasmota and
 restarts again. Give it a few minutes. It then opens its own Wi-Fi hotspot, named `tasmota-...`.
@@ -318,7 +306,7 @@ These took the most time. If you're converting a Dimmer, they'll save you some.
 - Tested only on the Shelly 1 (SHSW-1) and Shelly Dimmer Gen1 (SHDM-1), on 120 V / 60 Hz, with LED
   bulbs. Other models may need different pins or packages.
 - The Dimmer's STM32 firmware change is permanent.
-- Step 1 depends on yaourdt/mgos-to-tasmota, which is no longer maintained: keep a copy of its files.
+- Step 1 depends on arendst/mgos-to-tasmota's files on ota.tasmota.com (its original, yaourdt/mgos-to-tasmota, is no longer maintained).
 - Dimmer tuning depends on your bulbs; my values are starting points, not answers.
 
 ## License
