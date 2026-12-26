@@ -1,7 +1,7 @@
 # ESPHome for the Gen1 Shelly Dimmer and Shelly 1, converted over the air
 
 Shelly stopped releasing firmware for its first-generation (Gen1) devices years ago. This repository
-shows how I moved all 18 of my Gen1 Shellys to [ESPHome](https://esphome.io) **over the air, without
+shows how I moved all 20 of my Gen1 Shellys to [ESPHome](https://esphome.io) **over the air, without
 opening a wall box or soldering**, and shares the ESPHome configuration they now run.
 
 The Shelly 1 conversion is well documented elsewhere. The **original Shelly Dimmer (SHDM-1, "Dimmer 1")**
@@ -15,7 +15,7 @@ this is how.
 
 | Device | Model | Units converted | Wall inputs |
 |---|---|---|---|
-| Shelly 1 (Gen1) | SHSW-1 | 14 (11 on 120 V AC, 3 on 12 V DC) | toggle switch, push button, garage door reed switch |
+| Shelly 1 (Gen1) | SHSW-1 | 16 (13 on 120 V AC, 3 on 12 V DC) | toggle switch, push button, garage door reed switch |
 | Shelly Dimmer (Gen1) | SHDM-1 | 4 (120 V, 60 Hz, LED bulbs) | one push button; two push buttons (up/down) |
 
 That is the whole list. **Nothing else has been tested**: not the Dimmer 2, Shelly 1PM, Shelly 2.5 or
@@ -34,7 +34,7 @@ needed one workaround, below).
   [jamesturton/shelly-dimmer-stm32](https://github.com/jamesturton/shelly-dimmer-stm32) firmware.
   There is no known way back to stock Shelly firmware afterwards. The Shelly 1 has only the ESP8266.
 - **Over-the-air flashing can brick a device.** If a step fails badly, the only recovery is a wired
-  (serial) connection, which means taking the device out of the wall. All 18 of mine went through
+  (serial) connection, which means taking the device out of the wall. All 20 of mine went through
   without one, but plan for the possibility.
 - **Step 1's original download server is gone: don't use it.** The converter in Step 1,
   [yaourdt/mgos-to-tasmota](https://github.com/yaourdt/mgos-to-tasmota), was downloaded from its own
